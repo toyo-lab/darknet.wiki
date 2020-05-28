@@ -1,0 +1,180 @@
+参考：http://takesan.hatenablog.com/entry/2018/08/16/013452
+参考：Sさんの修士論文2020
+
+※yolov3等がインストールされた豊泉研究室のyolo用コンピューターを想定しています
+
+
+動画を撮る
+darknet/data内にフォルダ（ここではフォルダ名を「dance」とする）を作り、入れる
+
+↓
+
+動画を写真に分割する
+
+コマンド：ffmpeg -i input.mp4 -vcodec mjpeg -r 5 image_%03d.jpg
+
+「input.mp4」を分割したい動画ファイル名に変更
+「image_%03d.jpg」の「image」部分を好きな名称に変更
+
+↓
+
+不要な画像を消す
+←→del
+
+↓
+
+labelImg/data の中にあるpredefined_class.txtの中身を
+自分が分類したいクラス名に変える
+ここでは
+-----------
+walkout1
+walkout2
+walkout3
+walkout4
+-----------
+とする
+
+↓
+
+labelImgフォルダ内で
+
+コマンド：python3 labelImg.py
+
+（プログラムが実行される）
+
+↓
+
+開かれたウィンドウで
+OpenDir で先ほど作ったイメージデータが入っているディレクトリを指定
+Change Save Dir で同じディレクトリを選択
+Saveの下にある　PscalVOC を選択して、必ずYOLOに変更
+D-->マウスで対角指示-->W-->D-->マウスで対角指示-->W 
+
+↓
+
+学習させたい画像ファイルとtxtファイルが対になっていることを確認
+
+↓
+
+
+学習データ（画像とtxt）が入ったフォルダ内で
+process.pyというファイルを作る
+
+コマンド：touch process.py
+
+↓
+
+process.pyの内容を以下に変更
+
+------------------------------------------------------------------------------
+
+import glob, os
+
+# Current directory
+current_dir = os.path.dirname(os.path.abspath(__file__))
+
+# Directory where the data will reside, relative to 'darknet.exe'
+path_data = 'data/obj/'
+
+# Percentage of images to be used for the test set
+percentage_test = 10;
+
+# Create and/or truncate train.txt and test.txt
+file_train = open('train.txt', 'w')  
+file_test = open('test.txt', 'w')
+
+# Populate train.txt and test.txt
+counter = 1  
+index_test = round(100 / percentage_test)  
+for pathAndFilename in glob.iglob(os.path.join(current_dir, "*.jpg")):  
+    title, ext = os.path.splitext(os.path.basename(pathAndFilename))
+
+    if counter == index_test:
+        counter = 1
+        file_test.write(path_data + title + '.jpg' + "\n")
+    else:
+        file_train.write(path_data + title + '.jpg' + "\n")
+        counter = counter + 1
+
+-------------------------------------------------------------------------------
+
+5文目「'data/obj/'」の「obj」を「dance」に
+
+↓
+
+process.pyを実行
+
+コマンド：python process.py
+
+↓
+
+/darknet/cfg の中に dance.names ファイルとdance.dataファイルを作る
+
+コマンド：touch dance.names
+
+コマンド：touch dance.data
+
+↓
+
+dance.namesの内容を分類したいクラス名にする
+-----------
+walkout1
+walkout2
+walkout3
+walkout4
+-----------
+
+↓
+
+dance.dataの内容を以下のようにする
+-------------------------------------
+classes = 4
+train = data/dance/train.txt
+valid = data/dance/test.txt
+names = cfg/dance.names
+backup = backupdance/
+-------------------------------------
+クラス数「4」、「dance」は各自で変更すること
+
+↓
+
+darknet/cfg 内の yolov3-voc.cfg の以下に指定された行を適宜変更する
+
+--------------------------------
+3 batch=64
+4 subdivisions=16
+605 filters=(classes+5)*3
+611 classes=4
+689 filters=(classes+5)*3
+695 classes=4
+773 filters=(classes+5)*3
+779 classes=4
+--------------------------------
+
+605,689,773の「(classes+5)*3」では自分のクラス数を代入した計算結果を代入する
+611,695,779のクラス数「4」は各自変更すること
+
+↓
+
+学習させる
+darknet/  ディレクトリ内で以下を実行
+
+コマンド：./darknet detector train cfg/dance.data cfg/yolov3-voc.cfg darknet53.conv.74
+
+↓
+
+物体を検出させる
+darknet/  ディレクトリ内で以下を実行
+
+[対画像]
+
+コマンド：./darknet detector test cfg/dance.data cfg/yolov3-voc.cfg backupdance/yolov3-voc.backup test.jpg
+
+コマンド末尾の「test.jpg」を検出させたい画像ファイル名に変える
+
+[対動画]
+
+コマンド：./darknet detector demo cfg/dance.data cfg/yolov3-voc.cfg backupdance/yolov3-voc_final.weights test.mov
+
+コマンド末尾の「test.mov」を検出させたい動画ファイル名に変える
+
